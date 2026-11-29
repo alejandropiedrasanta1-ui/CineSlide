@@ -21,7 +21,7 @@ Eliges un tema, la duración de cada foto y pulsas **CREAR VIDEO**. Textos, mús
 
 ## Cómo funciona
 
-| | |
+| Paso | Qué haces |
 |---|---|
 | **1. Tus fotos** | Arrastra la carpeta del evento a la ventana (o elígela). CineSlide cuenta las fotos y los videos y los prepara en segundo plano. |
 | **2. Tema y duración** | Pasa por el carrusel y mira cada tema **en movimiento** antes de elegirlo. Ajusta los segundos por foto con el dial. |
