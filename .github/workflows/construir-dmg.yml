@@ -4,7 +4,7 @@ name: Construir DMG de Mac
 # que armó Windows (Instalar_CineSlide_v<v>_Mac_<tipo>_app.zip), las firma ad hoc, arma con dmgbuild
 # Instalar_CineSlide_v<v>_Mac_<tipo>.dmg y lo comprueba, y sube los DMG al mismo borrador (de ahí los baja
 # Construir_Instalador_Mac.py). (9.61) Fondo claro como el de CineCaptions: "Doble clic para instalar" y la app "Instalar CineSlide".
-#   gh workflow run construir-dmg.yml -R alejandropiedrasanta1-ui/CineSlide-releases -f borrador=construir-dmg
+#   gh workflow run construir-dmg.yml -R alejandropiedrasanta1-ui/CineSlide -f borrador=construir-dmg
 on:
   workflow_dispatch:
     inputs:

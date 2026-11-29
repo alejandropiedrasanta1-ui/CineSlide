@@ -1,7 +1,7 @@
 #!/bin/bash
 # (9.76) MEDIR CineSlide en una Mac REAL (con su GPU), sin tocar tus fotos, tus videos ni tus ajustes.
 # En la Mac, abre Terminal y pega:
-#   curl -fsSL https://raw.githubusercontent.com/alejandropiedrasanta1-ui/CineSlide-releases/main/medir_mac.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/alejandropiedrasanta1-ui/CineSlide/main/medir_mac.sh | bash
 # Usa el CineSlide ya instalado, crea fotos de prueba y datos APARTE (carpeta temporal), mide un video de 60 fotos, los 8 temas
 # y la intro, y abre el informe. Tarda ~5-10 min. Al final, copia el resumen que sale aquí y mándalo.
 set -u
@@ -14,7 +14,7 @@ TMP="$(mktemp -d /tmp/cineslide_medir.XXXXXX)"
 cd "$TMP" || exit 1
 echo "CineSlide $(grep -m1 '^VERSION_MOTOR' "$DIR/CineSlide.py" | cut -d'"' -f2) · $(sw_vers -productVersion) · $(sysctl -n machdep.cpu.brand_string)"
 echo "Bajando la batería de pruebas..."
-curl -fsSL -o bateria_mac.py https://raw.githubusercontent.com/alejandropiedrasanta1-ui/CineSlide-releases/main/bateria_mac.py || {
+curl -fsSL -o bateria_mac.py https://raw.githubusercontent.com/alejandropiedrasanta1-ui/CineSlide/main/bateria_mac.py || {
   echo "No se pudo bajar la batería (¿sin internet?)."; exit 1; }
 echo "Midiendo (no cierres esta ventana)..."
 CINESLIDE_DATOS="$TMP/datos" QT_QPA_PLATFORM=offscreen "$PY" -u bateria_mac.py "$DIR" "$TMP/salida" \

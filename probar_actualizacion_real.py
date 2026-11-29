@@ -28,7 +28,7 @@ except Exception:
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 OPC = dict((a[2:].split("=", 1) + ["1"])[:2] for a in sys.argv[1:] if a.startswith("--"))
 DIR = os.path.abspath(ARGS[0])
-REPO = "alejandropiedrasanta1-ui/CineSlide-releases"
+REPO = "alejandropiedrasanta1-ui/CineSlide"
 BASE = "https://github.com/%s/releases" % REPO
 PY = sys.executable
 FALLAS = []
