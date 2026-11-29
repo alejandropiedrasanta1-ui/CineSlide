@@ -5,7 +5,7 @@
 **Convierte una carpeta de fotos en un video cinematográfico para bodas, XV años y cualquier evento.**
 Eliges un tema, la duración de cada foto y pulsas **CREAR VIDEO**. Textos, música e intro se ponen solos.
 
-[![Descargar](https://img.shields.io/github/v/release/AlejandroPiedrasanta/CineSlide-releases?label=Descargar&color=e0389b&style=for-the-badge)](https://github.com/AlejandroPiedrasanta/CineSlide-releases/releases/latest)
+[![Descargar](https://img.shields.io/github/v/release/alejandropiedrasanta1-ui/CineSlide-releases?label=Descargar&color=e0389b&style=for-the-badge)](https://github.com/alejandropiedrasanta1-ui/CineSlide-releases/releases/latest)
 [![Comprar licencia](https://img.shields.io/badge/Comprar%20licencia-Gumroad-27d0dc?style=for-the-badge)](https://cinemaproductions.gumroad.com/l/cineslide)
 
 ![Windows 10 y 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?logo=windows)
@@ -98,7 +98,7 @@ Al cargar las fotos, CineSlide reconoce la ocasión en menos de un segundo, por 
 
 ## Descargar e instalar
 
-1. Descarga el instalador de la [última versión](https://github.com/AlejandroPiedrasanta/CineSlide-releases/releases/latest):
+1. Descarga el instalador de la [última versión](https://github.com/alejandropiedrasanta1-ui/CineSlide-releases/releases/latest):
    - **Windows 10 u 11 (64 bits):** `Instalar_CineSlide_v…_Windows.exe`
    - **Mac con Apple Silicon (M1 o posterior), macOS 14 o posterior:** `Instalar_CineSlide_v…_Mac_Silicon.dmg`
 2. Ábrelo y sigue los pasos. Lleva todo lo que necesita dentro (no hace falta instalar nada más).
@@ -117,7 +117,7 @@ Al cargar las fotos, CineSlide reconoce la ocasión en menos de un segundo, por 
 <details>
 <summary>Sobre este repositorio</summary>
 
-Aquí se publican las versiones de CineSlide (en **[Releases](https://github.com/AlejandroPiedrasanta/CineSlide-releases/releases)**: instaladores, la actualización y su `version.json` firmado) y las pruebas automáticas que se ejecutan en Macs reales de GitHub (`.github/workflows`). El código del programa no está en este repositorio.
+Aquí se publican las versiones de CineSlide (en **[Releases](https://github.com/alejandropiedrasanta1-ui/CineSlide-releases/releases)**: instaladores, la actualización y su `version.json` firmado) y las pruebas automáticas que se ejecutan en Macs reales de GitHub (`.github/workflows`). El código del programa no está en este repositorio.
 
 </details>
 

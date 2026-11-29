@@ -3,7 +3,7 @@ name: Probar la ventana del instalador (Swift)
 # (9.62) A mano y rápido (sin armar el DMG): compila instalador_mac.swift (arm64 + x86_64), lo abre en una Mac real de GitHub en
 # modo demostración (--demo y --demo-error, no instala nada) y saca capturas a los 0,5 s, 1 s, 4 s, 8 s y al terminar, para ver
 # que la ventana sale AL INSTANTE y cómo se ve. Las capturas quedan en "Artifacts".
-#   gh workflow run probar-instalador.yml -R AlejandroPiedrasanta/CineSlide-releases
+#   gh workflow run probar-instalador.yml -R alejandropiedrasanta1-ui/CineSlide-releases
 on:
   workflow_dispatch:
 

@@ -4,8 +4,8 @@ name: Capturas del instalador en Mac
 # doble clic en "Instalar CineSlide": la ventana del instalador, sin Terminal; (9.61) al terminar deja CineSlide en Aplicaciones,
 # lo abre, se cierra y expulsa el DMG; luego se abre CineSlide desde Aplicaciones, que debe entrar directo) y saca capturas de
 # pantalla completas en cada paso. Las capturas quedan en "Artifacts" de la ejecución.
-#   gh workflow run capturas-mac.yml -R AlejandroPiedrasanta/CineSlide-releases -f tag=v9.58 -f mac=Silicon
-#   gh workflow run capturas-mac.yml -R AlejandroPiedrasanta/CineSlide-releases -f borrador=construir-dmg      (sin publicar)
+#   gh workflow run capturas-mac.yml -R alejandropiedrasanta1-ui/CineSlide-releases -f tag=v9.58 -f mac=Silicon
+#   gh workflow run capturas-mac.yml -R alejandropiedrasanta1-ui/CineSlide-releases -f borrador=construir-dmg      (sin publicar)
 # No reproduce el aviso de Gatekeeper: lo que baja gh no lleva la marca de cuarentena del navegador.
 on:
   workflow_dispatch:
