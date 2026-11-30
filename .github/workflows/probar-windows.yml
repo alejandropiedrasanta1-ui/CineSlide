@@ -120,7 +120,7 @@ jobs:
           "Desinstalar terminó con código $($p.ExitCode)"
           for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep 2 }
           $quedan = @()
-          if (Test-Path $dir) { $quedan += $dir; Get-ChildItem $dir -Recurse | Select-Object -First 20 FullName }
+          if (Test-Path $dir) { $quedan += $dir; Get-ChildItem $dir -Recurse -Force | Select-Object -First 20 | ForEach-Object { "  queda: $($_.FullName)" } }
           $esc = [Environment]::GetFolderPath('CommonDesktopDirectory'); $menu = [Environment]::GetFolderPath('CommonPrograms')
           foreach ($l in (Join-Path $esc 'CineSlide.lnk'), (Join-Path $menu 'CineSlide.lnk'), (Join-Path $menu 'Desinstalar CineSlide.lnk')) { if (Test-Path $l) { $quedan += $l } }
           if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\CineSlide') { $quedan += 'registro' }
@@ -130,6 +130,12 @@ jobs:
         if: always()
         shell: bash
         run: cat "$RUNNER_TEMP/bateria/informe.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "Sin informe de la batería" >> "$GITHUB_STEP_SUMMARY"
+      - name: Juntar los registros del instalador
+        if: always()
+        run: |
+          $r = Join-Path $env:RUNNER_TEMP 'bateria\registros'
+          New-Item -ItemType Directory -Force $r | Out-Null
+          Copy-Item (Join-Path ${env:ProgramFiles(x86)} 'CineSlide\datos\logs\*.log') $r -ErrorAction SilentlyContinue
       - name: Guardar registros e informe
         if: always()
         uses: actions/upload-artifact@v7
@@ -138,6 +144,6 @@ jobs:
           path: |
             ${{ runner.temp }}/bateria/informe.*
             ${{ runner.temp }}/bateria/*.png
-            C:/Program Files (x86)/CineSlide/datos/logs/*.log
+            ${{ runner.temp }}/bateria/registros/*.log
           if-no-files-found: warn
           retention-days: 7
