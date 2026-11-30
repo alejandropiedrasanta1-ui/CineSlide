@@ -46,7 +46,20 @@ os.chdir(CARPETA)
 import CineSlide as c  # noqa: E402
 
 CREAR_EXPRESS = c.crear_presentacion_express          # el original (algún escenario lo envuelve un rato)
-c._lic_exigir = lambda *a, **k: None
+def licencia_de_prueba(c):
+    """La máquina de prueba no tiene licencia. Desde la 9.88 la licencia está SELLADA (cambiar sus funciones desde fuera cuenta
+    como sin licencia), así que se deja una licencia de prueba en la carpeta de datos de la prueba, como al activar (solo si no
+    hay una válida). Las versiones anteriores se prueban como antes: saltando la comprobación."""
+    if hasattr(c, "_lic_ok_sellada"):
+        if not c._lic_ok_sellada():
+            import time as _t
+            c._lic_guardar({"plataforma": "gumroad", "clave": "PRUEBA00-PRUEBA00-PRUEBA00-PRUEBA00", "equipo": c.lic_id_equipo(),
+                            "ultima_ok": _t.time(), "cliente": "Prueba automática"})
+    else:
+        c._lic_exigir = lambda *a, **k: None
+
+
+licencia_de_prueba(c)
 REGISTRO = []
 _log_original = c._log
 
@@ -614,7 +627,8 @@ if not SOLO or "interfaz" in SOLO:
     try:                                   # como la app real: QEventLoop hasta 'cerrada'; se cierra como con el botón
         from PySide6 import QtCore, QtWidgets
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["CineSlide"])
-        c.licencia_vigente = lambda: True                 # la máquina de prueba no tiene licencia: se prueba la interfaz, no la licencia
+        if not hasattr(c, "_lic_ok_sellada"):
+            c.licencia_vigente = lambda: True             # (< 9.88) la máquina de prueba no tiene licencia
         Ventana = c._crear_clases_qt()
         Ventana._licencia_revisar = lambda self, *a, **k: None
         ventana = Ventana(c._ProxyPrincipal())
@@ -689,7 +703,8 @@ def _ventana_prueba():
     from PySide6 import QtWidgets
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["CineSlide"])
     app.setQuitOnLastWindowClosed(False)              # se abren y cierran varias ventanas en la misma batería
-    c.licencia_vigente = lambda: True
+    if not hasattr(c, "_lic_ok_sellada"):
+        c.licencia_vigente = lambda: True
     Ventana = c._crear_clases_qt()
     Ventana._licencia_revisar = lambda self, *a, **k: None
     v = Ventana(c._ProxyPrincipal())

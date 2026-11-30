@@ -32,7 +32,20 @@ sys.path.insert(0, carpeta)
 os.chdir(carpeta)
 import CineSlide as c  # noqa: E402
 
-c._lic_exigir = lambda *a, **k: None
+def licencia_de_prueba(c):
+    """La máquina de prueba no tiene licencia. Desde la 9.88 la licencia está SELLADA (cambiar sus funciones desde fuera cuenta
+    como sin licencia), así que se deja una licencia de prueba en la carpeta de datos de la prueba, como al activar (solo si no
+    hay una válida). Las versiones anteriores se prueban como antes: saltando la comprobación."""
+    if hasattr(c, "_lic_ok_sellada"):
+        if not c._lic_ok_sellada():
+            import time as _t
+            c._lic_guardar({"plataforma": "gumroad", "clave": "PRUEBA00-PRUEBA00-PRUEBA00-PRUEBA00", "equipo": c.lic_id_equipo(),
+                            "ultima_ok": _t.time(), "cliente": "Prueba automática"})
+    else:
+        c._lic_exigir = lambda *a, **k: None
+
+
+licencia_de_prueba(c)
 NUEVO = tuple(int(x) for x in c.VERSION_MOTOR.split(".")[:2]) >= (9, 53)
 FPS = 30.0
 ff = c._ex_ffmpeg()
