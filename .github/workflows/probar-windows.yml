@@ -36,6 +36,7 @@ jobs:
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
+      CINESLIDE_CLAVE_PRUEBA: ${{ secrets.CINESLIDE_CLAVE_PRUEBA }}   # (9.88) licencia maestra para las pruebas (secreto del repo)
       TAG: ${{ inputs.tag }}
       BORRADOR: ${{ inputs.borrador }}
       PYTHONUTF8: "1"

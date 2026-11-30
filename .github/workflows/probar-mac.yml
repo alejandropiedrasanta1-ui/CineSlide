@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 55          # la instalación tarda ~17 min en Intel; el video, unos minutos más
     env:
       GH_TOKEN: ${{ github.token }}
+      CINESLIDE_CLAVE_PRUEBA: ${{ secrets.CINESLIDE_CLAVE_PRUEBA }}   # (9.88) licencia maestra para las pruebas (secreto del repo)
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v7

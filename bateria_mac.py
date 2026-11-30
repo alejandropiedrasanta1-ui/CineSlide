@@ -48,16 +48,17 @@ import CineSlide as c  # noqa: E402
 CREAR_EXPRESS = c.crear_presentacion_express          # el original (algún escenario lo envuelve un rato)
 def licencia_de_prueba(c):
     """La máquina de prueba no tiene licencia. Desde la 9.88 la licencia está SELLADA (cambiar sus funciones desde fuera cuenta
-    como sin licencia), así que se deja una licencia de prueba en la carpeta de datos de la prueba, como al activar (solo si no
-    hay una válida). Las versiones anteriores se prueban como antes: saltando la comprobación."""
+    como sin licencia) y solo valen la licencia maestra y las claves CS- firmadas por el servidor de la tienda: se activa la
+    maestra que GitHub guarda como secreto (CINESLIDE_CLAVE_PRUEBA), como lo haría una persona. Las versiones anteriores se
+    prueban como antes: saltando la comprobación."""
     if hasattr(c, "_lic_ok_sellada"):
         if not c._lic_ok_sellada():
-            import time as _t
-            c._lic_guardar({"plataforma": "gumroad", "clave": "PRUEBA00-PRUEBA00-PRUEBA00-PRUEBA00", "equipo": c.lic_id_equipo(),
-                            "ultima_ok": _t.time(), "cliente": "Prueba automática"})
+            clave = os.environ.get("CINESLIDE_CLAVE_PRUEBA", "")
+            r = c.licencia_activar(clave) if clave else None
+            print("Licencia de prueba: %s" % ("activada" if r is not None and r.ok else
+                                              "FALTA el secreto CINESLIDE_CLAVE_PRUEBA (los videos fallarán por licencia)"))
     else:
         c._lic_exigir = lambda *a, **k: None
-
 
 licencia_de_prueba(c)
 REGISTRO = []
