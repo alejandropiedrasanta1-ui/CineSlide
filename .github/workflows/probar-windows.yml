@@ -1,0 +1,143 @@
+name: Probar el instalador en Windows
+
+# (9.87) A mano: el instalador .exe REAL en Windows de GitHub (Server 2025 y 2022), como lo usaría un cliente pero sin ventana
+# (/silencioso): instala todo sin internet, revisa cada pieza (programa, Python propio, PySide6, ffmpeg, accesos, registro), crea
+# videos con el Python y el ffmpeg que dejó el instalador, rompe un archivo y lo repara (/reparar /silencioso) y desinstala
+# (/desinstalar /silencioso /borrar) comprobando que no quede nada.
+#   gh workflow run probar-windows.yml -R alejandropiedrasanta1-ui/CineSlide -f tag=v9.87
+#   gh workflow run probar-windows.yml -R alejandropiedrasanta1-ui/CineSlide -f borrador=prueba-local      (sin publicar)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Versión (vacío = la última)"
+        required: false
+      borrador:
+        description: "Borrador de Release con el instalador de Windows (opcional: para probar sin publicar)"
+        required: false
+      solo:
+        description: "Escenarios de la batería con lo instalado (vacío = los rápidos)"
+        required: false
+        default: "temas,intro,vertical,musica,danadas,rutas"
+
+permissions:
+  contents: write      # solo para poder leer los borradores de Release (no publica nada)
+
+jobs:
+  windows:
+    name: Instalador en ${{ matrix.nombre }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, nombre: Windows-Server-2025 }
+          - { os: windows-2022, nombre: Windows-Server-2022 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      BORRADOR: ${{ inputs.borrador }}
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Descargar el instalador (como el navegador)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/descarga"; cd "$RUNNER_TEMP/descarga"
+          if [ -n "$BORRADOR" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
+              --jq ".[] | select(.draft and .tag_name == \"$BORRADOR\") | .assets[] | select(.name | endswith(\"_Windows.exe\")) | \"\(.url) \(.name)\"" | head -1 > lista.txt
+            read -r url nombre < lista.txt || true
+            test -n "$url" || { echo "El borrador '$BORRADOR' no tiene el instalador de Windows"; exit 1; }
+            gh api -H "Accept: application/octet-stream" "$url" > "$nombre"
+            rm -f lista.txt
+          else
+            gh release download $TAG --repo "$GITHUB_REPOSITORY" --pattern "*_Windows.exe"
+          fi
+          ls -la
+      - name: Datos del instalador
+        run: |
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\descarga\*_Windows.exe" | Select-Object -First 1
+          "{0}  {1:N1} MB" -f $exe.Name, ($exe.Length / 1MB)
+          "EXE=$($exe.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          [Environment]::OSVersion.VersionString
+      - name: Instalar (/silencioso)
+        run: |
+          $t0 = Get-Date
+          $p = Start-Process $env:EXE -ArgumentList '/silencioso' -Wait -PassThru
+          "Instalador terminó con código $($p.ExitCode) en {0:N0} s" -f ((Get-Date) - $t0).TotalSeconds
+          $dir = Join-Path ${env:ProgramFiles(x86)} 'CineSlide'
+          $log = Get-ChildItem "$dir\datos\logs\instalador_*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+          if ($log) { "--- $($log.Name)"; Get-Content $log.FullName -Tail 60 }
+          if ($p.ExitCode -ne 0) { throw "La instalación falló (código $($p.ExitCode))" }
+      - name: Revisar lo instalado
+        run: |
+          $dir = Join-Path ${env:ProgramFiles(x86)} 'CineSlide'
+          $mal = @()
+          foreach ($f in 'CineSlide.py', 'CineSlide.ico', 'CineSlide_Instalador.exe', 'Instalar_CineSlide.bat', 'python\python.exe', 'python\pythonw.exe', 'ffmpeg\bin\ffmpeg.exe', 'ffmpeg\bin\ffprobe.exe', 'datos\config.json') {
+            if (Test-Path (Join-Path $dir $f)) { "OK   $f" } else { "FALTA $f"; $mal += $f }
+          }
+          $esc = [Environment]::GetFolderPath('CommonDesktopDirectory'); $menu = [Environment]::GetFolderPath('CommonPrograms')
+          foreach ($l in (Join-Path $esc 'CineSlide.lnk'), (Join-Path $menu 'CineSlide.lnk'), (Join-Path $menu 'Desinstalar CineSlide.lnk')) {
+            if (Test-Path $l) { "OK   $l" } else { "FALTA $l"; $mal += $l }
+          }
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\CineSlide'
+          if (Test-Path $k) { $r = Get-ItemProperty $k; "OK   Aplicaciones: $($r.DisplayName) $($r.DisplayVersion)" } else { "FALTA $k"; $mal += 'registro' }
+          $py = Join-Path $dir 'python\python.exe'
+          & $py -c "import sys, platform; from PySide6 import QtCore, QtGui, QtWidgets, QtSvg; print('Python', platform.python_version(), '| Qt', QtCore.qVersion())"
+          if ($LASTEXITCODE) { $mal += 'PySide6' }
+          & (Join-Path $dir 'ffmpeg\bin\ffmpeg.exe') -hide_banner -version | Select-Object -First 1
+          $v = Select-String -Path (Join-Path $dir 'CineSlide.py') -Pattern '^VERSION_MOTOR = ' | Select-Object -First 1
+          "Programa: $($v.Line)"
+          $vistas = @(Get-ChildItem (Join-Path $dir 'vistas') -Recurse -Filter 'tema_*.zip' -ErrorAction SilentlyContinue).Count
+          "Vistas previas de los temas: $vistas"
+          if ($vistas -lt 8) { $mal += 'vistas' }
+          if ($mal) { throw "Falta: $($mal -join ', ')" }
+      - name: Crear videos con lo que instaló el instalador
+        run: |
+          $dir = Join-Path ${env:ProgramFiles(x86)} 'CineSlide'
+          $env:CINESLIDE_DATOS = "$env:RUNNER_TEMP\datos"
+          $env:PATH = (Join-Path $dir 'ffmpeg\bin') + ';' + $env:PATH
+          & (Join-Path $dir 'python\python.exe') -u bateria_mac.py $dir "$env:RUNNER_TEMP\bateria" --larga=20 --muchas=30 "--solo=${{ inputs.solo || 'temas,intro,vertical,musica,danadas,rutas' }}"
+          if ($LASTEXITCODE) { throw "La batería falló ($LASTEXITCODE)" }
+      - name: Reparar (/reparar /silencioso)
+        run: |
+          $dir = Join-Path ${env:ProgramFiles(x86)} 'CineSlide'
+          $ff = Join-Path $dir 'ffmpeg\bin\ffprobe.exe'
+          Remove-Item $ff -Force
+          $p = Start-Process $env:EXE -ArgumentList '/reparar', '/silencioso' -Wait -PassThru
+          "Reparar terminó con código $($p.ExitCode)"
+          if (-not (Test-Path $ff)) { throw 'Reparar no repuso ffmpeg\bin\ffprobe.exe' }
+          "OK   ffprobe.exe repuesto"
+      - name: Desinstalar (/desinstalar /silencioso /borrar)
+        run: |
+          $dir = Join-Path ${env:ProgramFiles(x86)} 'CineSlide'
+          $p = Start-Process (Join-Path $dir 'CineSlide_Instalador.exe') -ArgumentList '/desinstalar', '/silencioso', '/borrar' -Wait -PassThru
+          "Desinstalar terminó con código $($p.ExitCode)"
+          for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep 2 }
+          $quedan = @()
+          if (Test-Path $dir) { $quedan += $dir; Get-ChildItem $dir -Recurse | Select-Object -First 20 FullName }
+          $esc = [Environment]::GetFolderPath('CommonDesktopDirectory'); $menu = [Environment]::GetFolderPath('CommonPrograms')
+          foreach ($l in (Join-Path $esc 'CineSlide.lnk'), (Join-Path $menu 'CineSlide.lnk'), (Join-Path $menu 'Desinstalar CineSlide.lnk')) { if (Test-Path $l) { $quedan += $l } }
+          if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\CineSlide') { $quedan += 'registro' }
+          if ($quedan) { throw "Quedó: $($quedan -join ', ')" }
+          "OK   no quedó nada de CineSlide"
+      - name: Resumen
+        if: always()
+        shell: bash
+        run: cat "$RUNNER_TEMP/bateria/informe.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "Sin informe de la batería" >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar registros e informe
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: instalador-${{ matrix.nombre }}
+          path: |
+            ${{ runner.temp }}/bateria/informe.*
+            ${{ runner.temp }}/bateria/*.png
+            C:/Program Files (x86)/CineSlide/datos/logs/*.log
+          if-no-files-found: warn
+          retention-days: 7
