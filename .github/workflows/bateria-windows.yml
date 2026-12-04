@@ -2,7 +2,7 @@ name: Batería de pruebas en Windows
 
 # A mano (Actions > Batería de pruebas en Windows > Run workflow): el MISMO motor y la misma batería (bateria_mac.py) en Windows de
 # GitHub: Server 2025, Server 2022 y Windows 11 ARM (Python x64 emulado, como lo que instala el instalador; 3.15 como el instalador). Sin instalador:
-# Python + PySide6 + el ffmpeg 9.0.2 que lleva el instalador, y el CineSlide.py del Release o de un borrador privado. Estas
+# Python + PySide6 + el ffmpeg 9.1 que lleva el instalador, y el CineSlide.py del Release o de un borrador privado. Estas
 # máquinas no tienen GPU: prueban el camino por CPU (x264/x265 y composición con ffmpeg), el de las PC sin NVIDIA.
 on:
   workflow_dispatch:
@@ -53,14 +53,14 @@ jobs:
         with:
           python-version: "3.15"   # (9.88) el CineSlide.py protegido va compilado para 3.15 y 3.14 (el instalador usa 3.15)
           architecture: x64
-      - name: PySide6 y ffmpeg 9.0.2 (los mismos que el instalador)
+      - name: PySide6 y ffmpeg 9.1 (los mismos que el instalador)
         shell: pwsh
         run: |
           [Environment]::OSVersion.VersionString
-          python -m pip install --disable-pip-version-check -q pyside6-essentials
+          python -m pip install --disable-pip-version-check -q pyside6-essentials==6.12.1
           python -c "import platform; from PySide6 import QtCore; print('Python', platform.python_version(), platform.machine(), '| Qt', QtCore.qVersion())"
           $zip = Join-Path $env:RUNNER_TEMP "ffmpeg.zip"
-          Invoke-WebRequest "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip" -OutFile $zip
+          Invoke-WebRequest "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip" -OutFile $zip
           Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "ffmpeg")
           $bin = (Get-ChildItem (Join-Path $env:RUNNER_TEMP "ffmpeg") -Recurse -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName
           $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
