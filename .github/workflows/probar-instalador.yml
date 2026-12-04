@@ -24,8 +24,11 @@ jobs:
       - name: Abrir en demostración y capturar
         run: |
           A="$RUNNER_TEMP/Instalar CineSlide.app"
-          mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources/paquete"
+          mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources/paquete/vistas"
           cp "$RUNNER_TEMP/instalar" "$A/Contents/MacOS/instalar"
+          # (9.91) la foto y la tira de película de la ventana (en el DMG de verdad van en paquete/vistas/fondo.jpg y tira_N.jpg)
+          cp docs/img/instalador/*.jpg "$A/Contents/Resources/paquete/vistas/" 2>/dev/null || true
+          cp docs/img/instalador/CineSlide.png "$A/Contents/Resources/paquete/CineSlide.png" 2>/dev/null || true
           sips -s format png /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericApplicationIcon.icns \
             --out "$A/Contents/Resources/paquete/CineSlide.png" >/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleName string Instalar CineSlide" \
