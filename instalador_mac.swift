@@ -3,8 +3,8 @@
 // SwiftUI), para que se vea AL INSTANTE al hacer doble clic (pedido del usuario: "todo debe ser inmediato, sin tiempo de espera";
 // antes la ventana era de Python y salía después de sacar Python y PySide6, unos segundos sin nada en pantalla).
 // - Si CineSlide ya está instalado con la misma versión o una más nueva (VERSION_MOTOR de su CineSlide.py), solo lo abre.
-// - Si no: muestra la ventana (estilo de "Activa tu licencia": panel con el icono y un anillo de luz, barra con degradado y los 7
-//   pasos), ejecuta Resources/instalar_mac.sh (CINESLIDE_VENTANA=1) y sigue el avance que escribe en CINESLIDE_AVANCE (una línea
+// - Si no: muestra la ventana (9.91: diseño «Cinema Productions presenta», igual que en Windows: bandas negras, la foto apagada,
+//   el nombre con letras espaciadas y una tira de película con un fotograma por paso), ejecuta Resources/instalar_mac.sh (CINESLIDE_VENTANA=1) y sigue el avance que escribe en CINESLIDE_AVANCE (una línea
 //   por evento: PASO / OK / AVISO / DETALLE / FALLO / FIN, tabulador, texto). Al terminar abre CineSlide (la app de app.txt) de
 //   inmediato, se cierra y expulsa el DMG. Si falla: el motivo, "Ver registro" y "Cerrar".
 //   instalar --demo | --demo-error      simula una instalación (para ver el diseño: probar-instalador.yml saca capturas)
@@ -24,9 +24,11 @@ extension Color {
 let ROSA = Color(hex: 0xff4fa8), VIOLETA = Color(hex: 0x9b6cff), CIAN = Color(hex: 0x2fd3f0)
 let TEXTO = Color(hex: 0xf4eff9), SUAVE = Color(hex: 0xb4aac6), TENUE = Color(hex: 0x6c6382)
 let VERDE = Color(hex: 0x3ed392), ROJO = Color(hex: 0xff6b6b), AMBAR = Color(hex: 0xffc46b)
-let BENEFICIOS = ["Todo incluido", "No necesita internet", "No pide contraseña"]
 let PASOS = ["Carpetas de CineSlide", "Python y la interfaz", "Programa CineSlide", "Motor de video (ffmpeg)", "Configuración",
              "App en Aplicaciones y en el Dock", "Plantillas de video"]
+// (9.91) el dorado de «CINEMA PRODUCTIONS PRESENTA» y dónde terminan la banda de arriba y empieza la de abajo
+let ORO = Color(hex: 0xe3a949)
+let ARRIBA: CGFloat = 58, ABAJO: CGFloat = 484
 // porcentaje al empezar y al terminar cada paso (0 = sacar el paquete) y segundos típicos: dentro de un paso la barra avanza sola
 // hacia su final sin llegar, así nunca se ve detenida
 let TRAMOS: [(Double, Double)] = [(0, 3), (3, 5), (5, 45), (45, 58), (58, 80), (80, 84), (84, 95), (95, 99)]
@@ -119,23 +121,32 @@ final class Avance: ObservableObject {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- vista
-struct BotonPildora: ButtonStyle {
-    var principal = true
+// (9.91) Diseño «Cinema Productions presenta» (el mismo que la ventana de Windows; pedido: "más elegante y no tan IA"): bandas negras
+// arriba y abajo, la foto real (paquete/vistas/fondo.jpg) apagada al centro, el nombre con letras finas y espaciadas, una tira de
+// película con un fotograma por paso (paquete/vistas/tira_N.jpg: en color los hechos, en gris los que faltan, con marco blanco el que
+// corre), una línea fina de avance y un botón de contorno. Sin degradados neón ni brillos: blanco, grises y un dorado.
+struct BotonContorno: ButtonStyle {
+    var rojo = false
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14, weight: principal ? .bold : .semibold))
-            .foregroundColor(.white)
-            .padding(.horizontal, 26).frame(height: 44)
-            .background(
-                Group {
-                    if principal {
-                        Capsule().fill(LinearGradient(colors: [ROSA, VIOLETA, CIAN], startPoint: .leading, endPoint: .trailing))
-                    } else {
-                        Capsule().fill(Color.white.opacity(0.06)).overlay(Capsule().stroke(Color(hex: 0x4a3a62), lineWidth: 1))
-                    }
-                }
-            )
-            .opacity(configuration.isPressed ? 0.8 : 1)
+        Contorno(etiqueta: configuration.label, rojo: rojo, pulsado: configuration.isPressed)
+    }
+    struct Contorno<L: View>: View {
+        let etiqueta: L
+        let rojo: Bool
+        let pulsado: Bool
+        @Environment(\.isEnabled) var activo
+        @State var sobre = false
+        var body: some View {
+            let linea = rojo ? ROJO : Color.white
+            etiqueta
+                .font(.system(size: 12, weight: .bold)).tracking(3)
+                .foregroundColor(sobre && activo ? (rojo ? .white : Color(hex: 0x0c0c0e)) : linea.opacity(activo ? 1 : 0.8))
+                .frame(width: 226, height: 46)
+                .background(Capsule().fill(sobre && activo ? linea.opacity(0.95) : Color.clear))
+                .overlay(Capsule().stroke(linea.opacity(activo ? 0.85 : 0.5), lineWidth: 1.2))
+                .opacity(pulsado ? 0.8 : 1)
+                .onHover { sobre = $0 }
+        }
     }
 }
 
@@ -144,241 +155,177 @@ struct VistaInstalador: View {
     let version: String
     let mac: String
     let icono: NSImage?
+    let foto: NSImage?
+    let tira: [NSImage]
     let verRegistro: () -> Void
+    let minimizar: () -> Void
     let cerrar: () -> Void
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 0) {
-                heroe(t)
-                columna(t)
-                    .padding(.leading, 46).padding(.trailing, 44).padding(.top, 46).padding(.bottom, 34)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            ZStack(alignment: .topLeading) {
+                fondo
+                bandaArriba.frame(width: 900, height: ARRIBA)
+                centro(t).frame(width: 900).padding(.top, 96)
+                bandaAbajo.frame(width: 900, height: 560 - ABAJO).offset(y: ABAJO)
             }
             .frame(width: 900, height: 560)
-            .background(LinearGradient(colors: [Color(hex: 0x191326), Color(hex: 0x0d0a16)], startPoint: .topLeading,
-                                       endPoint: .bottomTrailing))
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(colorBorde, lineWidth: 1.2))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 1))
         }
     }
 
-    var colorEstado: Color { av.estado == "listo" ? VERDE : (av.estado == "error" ? ROJO : ROSA) }
-    var colorBorde: Color {
-        av.estado == "listo" ? VERDE.opacity(0.6) : (av.estado == "error" ? ROJO.opacity(0.6) : Color(hex: 0x3b2b52))
+    // ---- la foto apagada entre las dos bandas negras
+    var fondo: some View {
+        ZStack(alignment: .topLeading) {
+            Color(hex: 0x0c0c0e)
+            ZStack {
+                if let foto = foto {
+                    Image(nsImage: foto).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+                        .frame(width: 900, height: ABAJO - ARRIBA).clipped()
+                }
+                LinearGradient(stops: [Gradient.Stop(color: .black.opacity(0.69), location: 0), Gradient.Stop(color: .black.opacity(0.49), location: 0.42),
+                                       Gradient.Stop(color: .black.opacity(0.59), location: 0.7), Gradient.Stop(color: .black.opacity(0.86), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .frame(width: 900, height: ABAJO - ARRIBA).offset(y: ARRIBA)
+            Color(hex: 0x050506).frame(width: 900, height: ARRIBA)
+            Color(hex: 0x050506).frame(width: 900, height: 560 - ABAJO).offset(y: ABAJO)
+            Rectangle().fill(Color.white.opacity(0.1)).frame(width: 900, height: 1).offset(y: ARRIBA)
+            Rectangle().fill(Color.white.opacity(0.1)).frame(width: 900, height: 1).offset(y: ABAJO - 1)
+        }
+        .frame(width: 900, height: 560, alignment: .topLeading)
     }
 
-    // ---- panel de la izquierda
-    func heroe(_ t: Double) -> some View {
+    var bandaArriba: some View {
+        HStack(spacing: 12) {
+            if let icono = icono {
+                Image(nsImage: icono).resizable().interpolation(.high).frame(width: 30, height: 30)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            Text("Instalar CineSlide").font(.system(size: 14, weight: .semibold)).foregroundColor(TEXTO)
+            Spacer()
+            BotonRedondo(cerrar: false, accion: minimizar)
+            BotonRedondo(cerrar: true, accion: cerrar).disabled(av.estado == "instalando")
+        }
+        .padding(.horizontal, 26)
+    }
+
+    // ---- presentación, tira, estado y línea de avance
+    var linea: String {
+        if av.estado == "listo" { return "CineSlide está listo" }
+        if av.estado == "error" { return "No se pudo instalar · se detuvo en: \(PASOS[max(0, av.paso - 1)])" }
+        if av.paso == 0 { return "Preparando el instalador" }
+        return PASOS[av.paso - 1]                               // (9.97) solo el paso: la tira ya dice cuánto falta
+    }
+
+    func centro(_ t: Double) -> some View {
+        VStack(spacing: 0) {
+            Text("CINEMA PRODUCTIONS").font(.system(size: 10.5, weight: .bold)).tracking(5.5).foregroundColor(ORO)
+            Text("CINESLIDE").font(.system(size: 42, weight: .ultraLight)).tracking(15).foregroundColor(TEXTO).padding(.top, 10)
+                .padding(.leading, 15)
+            Text(version).font(.system(size: 10.5)).tracking(4).foregroundColor(Color(hex: 0xc4c4ca)).padding(.top, 10)
+            peliculas(t).padding(.top, 30)
+            HStack(alignment: .firstTextBaseline) {
+                Text(linea).font(.system(size: 15)).foregroundColor(TEXTO).lineLimit(1)
+                Spacer(minLength: 20)
+                Text("\(Int(av.valor.rounded())) %").font(.system(size: 21, weight: .light)).monospacedDigit().foregroundColor(TEXTO)
+            }
+            .padding(.top, 30)
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(Color.white.opacity(0.2))
+                    Rectangle().fill(av.estado == "error" ? ROJO : Color.white).frame(width: g.size.width * CGFloat(min(100, max(0, av.valor))) / 100)
+                }
+            }
+            .frame(height: 2).padding(.top, 12)
+        }
+        .padding(.horizontal, 41)
+    }
+
+    func peliculas(_ t: Double) -> some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: 0x3b1250), Color(hex: 0x1f1238), Color(hex: 0x120d26)], startPoint: .topLeading,
-                           endPoint: .bottomTrailing)
-            luz(ROSA, 0.25, 0.20, 264, 0.21, 0, t)
-            luz(VIOLETA, 0.85, 0.80, 280, 0.17, 1, t)
-            luz(CIAN, 0.55, 0.50, 182, 0.13, 2, t)
-            VStack(spacing: 0) {
-                Spacer().frame(height: 80)
-                emblema(t)
-                Text("CineSlide").font(.system(size: 30, weight: .bold)).foregroundColor(TEXTO).padding(.top, 8)
-                Text("INSTALADOR  ·  v\(version)").font(.system(size: 11, weight: .bold)).tracking(3)
-                    .foregroundColor(ROSA.opacity(0.9)).padding(.top, 8)
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(hex: 0x18181a, a: 0.92))
+            VStack {
+                perforaciones
                 Spacer()
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(BENEFICIOS, id: \.self) { b in
-                        HStack(spacing: 10) {
-                            Circle().fill(ROSA.opacity(0.2)).frame(width: 20, height: 20)
-                                .overlay(Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundColor(ROSA))
-                            Text(b).font(.system(size: 13, weight: .semibold)).foregroundColor(TEXTO.opacity(0.88))
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 40).padding(.bottom, 34)
+                perforaciones
             }
+            .padding(.vertical, 9)
+            HStack(spacing: 10) {
+                ForEach(1...7, id: \.self) { i in fotograma(i, t) }
+            }
+            .padding(.horizontal, 20)
         }
-        .frame(width: 330, height: 560)
-        .clipped()
-        .overlay(Rectangle().fill(LinearGradient(colors: [ROSA.opacity(0), ROSA.opacity(0.35), ROSA.opacity(0)], startPoint: .top,
-                                                 endPoint: .bottom)).frame(width: 1).padding(.vertical, 24),
-                 alignment: .trailing)
+        .frame(height: 122)
     }
 
-    func luz(_ c: Color, _ fx: Double, _ fy: Double, _ r: Double, _ vel: Double, _ i: Double, _ t: Double) -> some View {
-        Circle()
-            .fill(RadialGradient(colors: [c.opacity(0.28), c.opacity(0)], center: .center, startRadius: 0, endRadius: r))
-            .frame(width: r * 2, height: r * 2)
-            .position(x: 330 * (fx + 0.12 * sin(t * vel * 2 + i)), y: 560 * (fy + 0.08 * cos(t * vel * 1.6 + i * 2)))
-    }
-
-    func emblema(_ t: Double) -> some View {
-        let instalando = av.estado == "instalando"
-        let ang = (t * (instalando ? 300 : 60)).truncatingRemainder(dividingBy: 360)
-        let k = Date().timeIntervalSince(av.tEstado)
-        let pulso = instalando ? 0.75 + 0.25 * sin(t * 2.2) : 1 + 0.8 * exp(-k * 2.2)
-        let paradas: [Gradient.Stop]
-        if instalando {
-            paradas = [Gradient.Stop(color: ROSA, location: 0), Gradient.Stop(color: VIOLETA.opacity(0.7), location: 0.18),
-                       Gradient.Stop(color: CIAN.opacity(0), location: 0.38), Gradient.Stop(color: CIAN.opacity(0), location: 0.7),
-                       Gradient.Stop(color: CIAN.opacity(0.9), location: 1)]
-        } else {
-            paradas = [Gradient.Stop(color: colorEstado, location: 0), Gradient.Stop(color: colorEstado.opacity(0.55), location: 0.5),
-                       Gradient.Stop(color: colorEstado, location: 1)]
+    var perforaciones: some View {
+        HStack(spacing: 9) {
+            ForEach(0..<41, id: \.self) { _ in RoundedRectangle(cornerRadius: 2).fill(Color(hex: 0x040405)).frame(width: 10, height: 7) }
         }
-        return ZStack {
-            Circle().fill(RadialGradient(colors: [colorEstado.opacity(min(1, 0.34 * pulso)), colorEstado.opacity(0)],
-                                         center: .center, startRadius: 0, endRadius: 138))
-                .frame(width: 276, height: 276)
-            Circle().fill(Color(hex: 0x120b1e, a: 0.94)).frame(width: 120, height: 120)
-                .overlay(Circle().stroke(Color.white.opacity(0.1), lineWidth: 1))
-            Circle()
-                .stroke(AngularGradient(gradient: Gradient(stops: paradas), center: .center),
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .frame(width: 138, height: 138)
-                .rotationEffect(.degrees(ang))
-            ForEach(0..<3, id: \.self) { i in
-                let a = (-ang * 0.55 + Double(i) * 120) * .pi / 180
-                Circle().fill((instalando ? [CIAN, ROSA, VIOLETA][i] : colorEstado).opacity(0.8)).frame(width: 6, height: 6)
-                    .offset(x: cos(a) * 84, y: sin(a) * 84)
-            }
-            Group {
-                if let icono = icono {
-                    Image(nsImage: icono).resizable().interpolation(.high).frame(width: 86, height: 86)
-                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-                }
-            }
-            .offset(y: sin(t * 1.7) * 2.5)
-            if !instalando {
-                Circle().fill(colorEstado).frame(width: 34, height: 34)
-                    .overlay(Circle().stroke(Color(hex: 0x120b1e), lineWidth: 3))
-                    .overlay(av.estado == "listo"
-                             ? AnyView(Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundColor(.white))
-                             : AnyView(Text("!").font(.system(size: 20, weight: .black)).foregroundColor(.white)))
-                    .offset(x: 41, y: 41)
-            }
-        }
-        .frame(width: 180, height: 180)
+        .frame(maxWidth: .infinity).clipped()
     }
 
-    // ---- columna de la derecha
-    var titulo: String {
-        av.estado == "listo" ? "¡CineSlide está listo!" : (av.estado == "error" ? "No se pudo instalar" : "Instalando CineSlide")
-    }
-    var subtitulo: String {
-        av.estado == "listo" ? "Se instaló la versión \(version). Lo encuentras en Aplicaciones, en el Dock y en Launchpad."
-            : (av.estado == "error" ? av.mensaje : "Versión \(version) para \(mac)")
-    }
-    var accion: String {
-        if av.estado == "listo" { return "Instalación completa" }
-        if av.estado == "error" { return "Se detuvo en: \(PASOS[max(0, av.paso - 1)])" }
-        if av.paso == 0 { return "Preparando el instalador…" }
-        return "Paso \(av.paso) de 7 · \(PASOS[av.paso - 1])"
-    }
-
-    func columna(_ t: Double) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(titulo).font(.system(size: 30, weight: .bold)).foregroundColor(TEXTO).lineLimit(1)
-            Text(subtitulo).font(.system(size: 14)).foregroundColor(av.estado == "error" ? ROJO : SUAVE)
-                .lineLimit(2).frame(height: 40, alignment: .topLeading).padding(.top, 6)
-            HStack {
-                Text(accion).font(.system(size: 13, weight: .semibold)).foregroundColor(SUAVE).lineLimit(1)
-                Spacer()
-                Text("\(Int(av.valor.rounded())) %").font(.system(size: 15, weight: .bold)).monospacedDigit().foregroundColor(TEXTO)
-            }
-            .padding(.top, 14)
-            barra(t).padding(.top, 10)
-            VStack(spacing: 0) {
-                ForEach(1...7, id: \.self) { i in fila(i, t) }
-            }
-            .padding(.top, 22)
-            Spacer(minLength: 0)
-            pie()
-        }
-    }
-
-    var rellenoBarra: LinearGradient {
-        let colores: [Color]
-        if av.estado == "listo" {
-            colores = [Color(hex: 0x23a86e), Color(hex: 0x5fd6a0)]
-        } else if av.estado == "error" {
-            colores = [Color(hex: 0xc2444a), ROJO]
-        } else {
-            colores = [ROSA, VIOLETA, CIAN]
-        }
-        return LinearGradient(colors: colores, startPoint: .leading, endPoint: .trailing)
-    }
-
-    func barra(_ t: Double) -> some View {
-        GeometryReader { g in
-            let w: CGFloat = max(10, g.size.width * CGFloat(min(100, av.valor)) / 100)
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.07)).frame(height: 10)
-                Capsule().fill(rellenoBarra).frame(width: w, height: 10)
-            }
-            .frame(height: 10)
-            .overlay(alignment: .leading) {                     // brillo en la punta (no cambia el alto de la barra)
-                if av.estado == "instalando" {
-                    Circle().fill(RadialGradient(colors: [CIAN.opacity(0.55), CIAN.opacity(0)], center: .center, startRadius: 0,
-                                                 endRadius: 16))
-                        .frame(width: 32, height: 32).offset(x: w - 19)
-                }
-            }
-        }
-        .frame(height: 10)
-    }
-
-    func fila(_ i: Int, _ t: Double) -> some View {
+    func fotograma(_ i: Int, _ t: Double) -> some View {
         let hecho = av.estado == "listo" || i < av.paso
         let actual = av.estado != "listo" && i == av.paso
-        var detalle = "", colorDetalle = TENUE
-        if !av.avisos[i].isEmpty {
-            detalle = av.avisos[i]; colorDetalle = AMBAR.opacity(0.9)
-        } else if actual && !av.vivo.isEmpty {
-            detalle = av.vivo
-        } else if hecho && !av.detalles[i].isEmpty {
-            detalle = av.detalles[i].suffix(2).map { d -> String in
-                var s = d.components(separatedBy: " (").first ?? d          // sin lo que va entre paréntesis
-                if s.hasSuffix(".") { s.removeLast() }
-                return s
-            }.joined(separator: " · ")
-        }
-        let nombre = i == 3 ? "Programa CineSlide \(version)" : PASOS[i - 1]
-        return HStack(spacing: 12) {
-            ZStack {
-                if hecho {
-                    Circle().fill(LinearGradient(colors: [ROSA, VIOLETA], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy)).foregroundColor(.white)
-                } else if actual && av.estado == "error" {
-                    Circle().fill(ROJO)
-                    Text("!").font(.system(size: 13, weight: .black)).foregroundColor(.white)
-                } else if actual {
-                    Circle().stroke(ROSA.opacity(0.22), lineWidth: 2.4).frame(width: 19, height: 19)
-                    Circle().trim(from: 0, to: 0.28).stroke(ROSA, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
-                        .frame(width: 19, height: 19).rotationEffect(.degrees((t * 420).truncatingRemainder(dividingBy: 360)))
-                } else {
-                    Circle().stroke(TENUE.opacity(0.7), lineWidth: 1.6).frame(width: 18, height: 18)
-                }
+        let mal = actual && av.estado == "error"
+        let aviso = !av.avisos[i].isEmpty
+        let enColor = hecho || actual
+        let borde: Color = mal ? ROJO : (aviso ? AMBAR : (actual ? Color.white.opacity(0.7 + 0.3 * sin(t * 3.2)) : Color.clear))
+        return ZStack {
+            if tira.isEmpty {
+                Color.white.opacity(enColor ? 0.35 : 0.15)
+            } else {
+                Image(nsImage: tira[(i - 1) % tira.count]).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+                    .grayscale(enColor ? 0 : 1)
+                    .overlay(Color.black.opacity(enColor ? 0 : 0.42))
             }
-            .frame(width: 22, height: 22)
-            Text(nombre).font(.system(size: 14, weight: actual ? .semibold : .regular))
-                .foregroundColor(hecho || actual ? TEXTO : TENUE).lineLimit(1).layoutPriority(1)
-            Spacer(minLength: 12)
-            Text(detalle).font(.system(size: 12)).foregroundColor(colorDetalle).lineLimit(1).truncationMode(.tail)
         }
-        .frame(height: 34)
+        .frame(width: 96, height: 72).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(borde, lineWidth: 1.6).padding(-2))
     }
 
-    @ViewBuilder func pie() -> some View {
-        if av.estado == "error" {
-            HStack(spacing: 12) {
-                Button("Ver registro", action: verRegistro).buttonStyle(BotonPildora(principal: false))
-                Button("Cerrar", action: cerrar).buttonStyle(BotonPildora(principal: true))
-                Text("Envíanos el registro si se repite.").font(.system(size: 12)).foregroundColor(TENUE).padding(.leading, 6)
+    // ---- banda de abajo: registro, una línea al centro y el botón
+    var nota: (String, Color) {
+        if av.estado == "error" { return (av.mensaje, ROJO) }
+        if av.estado == "listo" { return ("Abriendo CineSlide…", TEXTO.opacity(0.75)) }
+        return ("", TEXTO.opacity(0.6))
+    }
+
+    var bandaAbajo: some View {
+        HStack(spacing: 18) {
+            Button(action: verRegistro) {
+                Text("Ver detalles").font(.system(size: 13)).underline().foregroundColor(TEXTO.opacity(0.85))
             }
-        } else if av.estado == "listo" {
-            Text("Abriendo CineSlide…").font(.system(size: 14, weight: .semibold)).foregroundColor(VERDE)
-        } else {
-            Text("Puedes seguir usando tu Mac. Al terminar, CineSlide se abre solo.").font(.system(size: 13)).foregroundColor(TENUE)
+            .buttonStyle(.plain).frame(width: 150, alignment: .leading)
+            Text(nota.0).font(.system(size: 12)).foregroundColor(nota.1).lineLimit(1).truncationMode(.tail)
+                .frame(maxWidth: .infinity)
+            Button(av.estado == "error" ? "CERRAR" : (av.estado == "listo" ? "ABRIENDO…" : "INSTALANDO…"), action: cerrar)
+                .buttonStyle(BotonContorno()).disabled(av.estado != "error")
         }
+        .padding(.horizontal, 41)
+    }
+}
+
+struct BotonRedondo: View {
+    let cerrar: Bool
+    let accion: () -> Void
+    @Environment(\.isEnabled) var activo
+    @State var sobre = false
+    var body: some View {
+        Button(action: accion) {
+            ZStack {
+                Circle().fill(Color.white.opacity(sobre && activo ? (cerrar ? 0.24 : 0.14) : 0))
+                Circle().stroke(Color.white.opacity(sobre && activo ? 0.92 : 0.58), lineWidth: 1.2)
+                Image(systemName: cerrar ? "xmark" : "minus").font(.system(size: 11, weight: .regular)).foregroundColor(Color.white.opacity(activo ? 0.9 : 0.45))
+            }
+            .frame(width: 30, height: 30)
+        }
+        .buttonStyle(.plain)
+        .onHover { sobre = $0 }
     }
 }
 
@@ -423,10 +370,15 @@ final class Instalador: NSObject, NSApplicationDelegate {
         let mac = "Mac con procesador Intel"
         #endif
         let icono = NSImage(contentsOfFile: recursos + "/paquete/CineSlide.png") ?? NSApp.applicationIconImage
-        let vista = VistaInstalador(av: av, version: version, mac: mac, icono: icono,
+        // (9.91) la foto de la ventana (fondo.jpg; si falta, banner.jpg) y los fotogramas de la tira de película
+        let vistas = recursos + "/paquete/vistas/"
+        let foto = NSImage(contentsOfFile: vistas + "fondo.jpg") ?? NSImage(contentsOfFile: vistas + "banner.jpg")
+        let tira = (1...8).compactMap { NSImage(contentsOfFile: vistas + "tira_\($0).jpg") }
+        let vista = VistaInstalador(av: av, version: version, mac: mac, icono: icono, foto: foto, tira: tira,
                                     verRegistro: { [weak self] in self?.verRegistro() },
+                                    minimizar: { [weak self] in self?.ventana?.miniaturize(nil) },
                                     cerrar: { NSApp.terminate(nil) })
-        let w = VentanaSinMarco(contentRect: NSRect(x: 0, y: 0, width: 900, height: 560), styleMask: [.borderless],
+        let w = VentanaSinMarco(contentRect: NSRect(x: 0, y: 0, width: 900, height: 560), styleMask: [.borderless, .miniaturizable],
                                 backing: .buffered, defer: false)
         w.isOpaque = false
         w.backgroundColor = .clear
@@ -548,9 +500,9 @@ final class Instalador: NSObject, NSApplicationDelegate {
         tDemo = Date()
         demo = [(0.0, "PASO\tPreparando el instalador"), (0.3, "OK\tPaquete listo."), (0.5, "PASO\t1/7  Carpetas"),
                 (0.7, "OK\t\(DIR)"), (0.9, "PASO\t2/7  Python y PySide6 (interfaz)"), (4.5, "OK\tPython 3.15.2"),
-                (4.7, "OK\tPySide6 / Qt 6.12.0"), (4.9, "PASO\t3/7  Programa CineSlide"),
+                (4.7, "OK\tPySide6 / Qt 6.12.1"), (4.9, "PASO\t3/7  Programa CineSlide"),
                 (5.8, "OK\tCineSlide \(version) con las vistas previas de los temas"), (6.0, "OK\tPrograma precompilado (abre más rápido)"),
-                (6.2, "PASO\t4/7  ffmpeg (motor Express)"), (7.6, "OK\tffmpeg 9.0.2"),
+                (6.2, "PASO\t4/7  ffmpeg (motor Express)"), (7.6, "OK\tffmpeg 9.1"),
                 (7.9, "OK\tVideo por hardware de Apple (VideoToolbox): sí")]
         if args.contains("--demo-error") {
             demo.append((8.4, "FALLO\tNo se pudo escribir la configuración."))
