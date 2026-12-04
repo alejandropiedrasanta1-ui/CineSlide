@@ -3,7 +3,8 @@ name: Construir DMG de Mac
 # (9.58) Lo lanza Construir_Instalador_Mac.py (Windows no puede armar un DMG): baja del BORRADOR privado de Release las apps
 # que armó Windows (Instalar_CineSlide_v<v>_Mac_<tipo>_app.zip), las firma ad hoc, arma con dmgbuild
 # Instalar_CineSlide_v<v>_Mac_<tipo>.dmg y lo comprueba, y sube los DMG al mismo borrador (de ahí los baja
-# Construir_Instalador_Mac.py). (9.61) Fondo claro como el de CineCaptions: "Doble clic para instalar" y la app "Instalar CineSlide".
+# Construir_Instalador_Mac.py). (9.95) Lo pesado llega en CineSlide_base_<tipo>_<huella>_base.zip (se sube una vez y se reusa).
+# (9.61) Fondo claro como el de CineCaptions: "Doble clic para instalar" y la app "Instalar CineSlide".
 #   gh workflow run construir-dmg.yml -R alejandropiedrasanta1-ui/CineSlide -f borrador=construir-dmg
 on:
   workflow_dispatch:
@@ -30,8 +31,8 @@ jobs:
         run: |
           mkdir -p work && cd work
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
-            --jq ".[] | select(.draft and .tag_name == \"$BORRADOR\") | .assets[] | select(.name | endswith(\"_app.zip\")) | \"\(.url) \(.name)\"" > lista.txt
-          test -s lista.txt || { echo "El borrador '$BORRADOR' no tiene apps (_app.zip)"; exit 1; }
+            --jq ".[] | select(.draft and .tag_name == \"$BORRADOR\") | .assets[] | select(.name | endswith(\"_app.zip\") or endswith(\"_base.zip\")) | \"\(.url) \(.name)\"" > lista.txt
+          grep -q "_app.zip" lista.txt || { echo "El borrador '$BORRADOR' no tiene apps (_app.zip)"; exit 1; }
           while read -r url nombre; do
             gh api -H "Accept: application/octet-stream" "$url" > "$nombre"
             ls -la "$nombre"
@@ -49,7 +50,13 @@ jobs:
             version=$(echo "$base" | sed -E 's/^Instalar_CineSlide_v([0-9.]+)_Mac_.*/\1/')
             echo "== $base (CineSlide $version)"
             rm -rf app && mkdir app && ditto -x -k "$z" app
+            # (9.95) lo pesado (Python, ffmpeg, PySide6, vistas, música) viene en una BASE aparte que se reusa entre versiones
+            tipo="${base##*_Mac_}"                                  # Silicon / Intel
+            for b in CineSlide_base_"$tipo"_*_base.zip; do
+              [ -f "$b" ] && { echo "base: $b"; ditto -x -k "$b" app; }
+            done
             APPDIR="app/Instalar CineSlide.app"
+            ls "$APPDIR/Contents/Resources/paquete/wheels/"*.whl >/dev/null || { echo "Falta lo pesado (base) en la app"; exit 1; }
             # (9.62) la ventana nativa del instalador: Swift, universal (Apple Silicon + Intel)
             mkdir -p "$APPDIR/Contents/MacOS"
             swiftc -O -parse-as-library -target arm64-apple-macos14.0 app/dmg/instalador_mac.swift -o "$RUNNER_TEMP/instalar_arm64"
