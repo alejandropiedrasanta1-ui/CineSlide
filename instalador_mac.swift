@@ -499,7 +499,7 @@ final class Instalador: NSObject, NSApplicationDelegate {
     func empezarDemo() {
         tDemo = Date()
         demo = [(0.0, "PASO\tPreparando el instalador"), (0.3, "OK\tPaquete listo."), (0.5, "PASO\t1/7  Carpetas"),
-                (0.7, "OK\t\(DIR)"), (0.9, "PASO\t2/7  Python y PySide6 (interfaz)"), (4.5, "OK\tPython 3.15.2"),
+                (0.7, "OK\t\(DIR)"), (0.9, "PASO\t2/7  Python y PySide6 (interfaz)"), (4.5, "OK\tPython 3.15.3"),
                 (4.7, "OK\tPySide6 / Qt 6.12.1"), (4.9, "PASO\t3/7  Programa CineSlide"),
                 (5.8, "OK\tCineSlide \(version) con las vistas previas de los temas"), (6.0, "OK\tPrograma precompilado (abre más rápido)"),
                 (6.2, "PASO\t4/7  ffmpeg (motor Express)"), (7.6, "OK\tffmpeg 9.1"),
