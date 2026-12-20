@@ -41,11 +41,14 @@ jobs:
           if ! bajar $TAG; then
             # (9.56) Release con solo CineSlide.py (sin instaladores): el instalador del último Release que lo tenga + este CineSlide.py
             gh release download $TAG --repo "$GITHUB_REPOSITORY" --pattern CineSlide.py --output CineSlide_release.py
-            for t in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 30 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName'); do
+            # (2026-12-20) entre TODOS los Release: con --limit 30 el último DMG de Intel (v9.71) dejaba de encontrarse ~6
+            # versiones después de la 10.7 y la Mac Intel fallaba sin decir por qué
+            for t in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 500 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName'); do
               if bajar "$t"; then
                 echo "Instalador de $t + CineSlide.py de ${TAG:-el último Release}"; break
               fi
             done
+            { ls *.dmg || ls *.zip; } >/dev/null 2>&1 || { echo "Ningún Release trae instalador de Mac ${{ matrix.nombre }}"; exit 1; }
           fi
           ls -la
       - name: Instalar (CINESLIDE_CI=1, sin ventanas)
